@@ -164,7 +164,9 @@ fun BongPlayApp() {
                                 }
                                 else -> {
                                     SectionTitle(page)
-                                    if (page == "Kids") {
+                                    if (page == "Downloads") {
+                                        DownloadsPage()
+                                    } else if (page == "Kids") {
                                         KidsChannelList(KidsChannels.all) { channel ->
                                             selected = channel.name
                                             playerUrl = channel.url
@@ -379,7 +381,7 @@ fun PosterRow(titles: List<String>, onClick: (String) -> Unit) {
 
 @Composable
 fun BottomNav(current: String, onSelect: (String) -> Unit) {
-    val items = listOf("Home", "Movies", "Series", "Anime", "Kids")
+    val items = listOf("Home", "Movies", "Series", "Anime", "Kids", "Downloads")
     NavigationBar(containerColor = Color(0xFF101117), contentColor = Color.White) {
         items.forEachIndexed { index, item ->
             NavigationBarItem(
@@ -392,7 +394,8 @@ fun BottomNav(current: String, onSelect: (String) -> Unit) {
                             1 -> Icons.Default.Movie
                             2 -> Icons.Default.VideoLibrary
                             3 -> Icons.Default.Pets
-                            else -> Icons.Default.Face
+                            4 -> Icons.Default.Face
+                            else -> Icons.Default.Download
                         }, contentDescription = item
                     )
                 },
