@@ -140,17 +140,16 @@ fun BongPlayApp() {
                                         Tile("Kids", "🧸", "Cartoons"), Tile("Live TV", "📡", "Channels"), Tile("Cricket", "🏏", "Cricket"),
                                         Tile("WWE", "🤼", "Wrestling"), Tile("Sports", "⚽", "Sports")
                                     )) { page = it.title }
-                                    SectionTitle("Trending Movies")
-                                    if (loading) Text("TMDB থেকে লোড হচ্ছে...", color = Muted, modifier = Modifier.padding(16.dp))
-                                    TmdbPosterRow(items) { selected = it.title; playerUrl = ""; showPlayer = true }
-                                    if (error.isNotBlank()) Text(error, color = Color(0xFFFF7777), modifier = Modifier.padding(16.dp))
+                                    if (featuredMovies.isEmpty() && featuredSeries.isEmpty()) {
+                                        Text("TMDB থেকে কনটেন্ট লোড হচ্ছে...", color = Muted, modifier = Modifier.padding(16.dp))
+                                    }
                                 }
                                 else -> {
                                     SectionTitle(page)
                                     if (page in listOf("Movies", "Series", "Anime", "Search")) {
                                         if (page == "Search") OutlinedTextField(value = searchText, onValueChange = { searchText = it },
                                             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), label = { Text("Search catalogue") }, singleLine = true)
-                                        if (token.isBlank()) Text("প্রথমে Profile থেকে TMDB Bearer Token সেভ করুন।", color = Muted, modifier = Modifier.padding(18.dp))
+                                        if (token.isBlank()) Text("TMDB সংযোগ পাওয়া যাচ্ছে না। পরে আবার চেষ্টা করুন।", color = Muted, modifier = Modifier.padding(18.dp))
                                         else if (loading) Text("লোড হচ্ছে...", color = Muted, modifier = Modifier.padding(18.dp))
                                         else if (items.isEmpty()) Text(error.ifBlank { "কোনো কনটেন্ট পাওয়া যায়নি।" }, color = Muted, modifier = Modifier.padding(18.dp))
                                         else TmdbGrid(items, onClick = { selected = it.title; playerUrl = ""; showPlayer = true }, onLoadMore = loadMore, loadingMore = loadingMore)
