@@ -1,0 +1,318 @@
+package com.bongplay.app
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.media3.common.MediaItem
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
+import androidx.compose.ui.viewinterop.AndroidView
+
+private val Bg = Color(0xFF08090D)
+private val Panel = Color(0xFF171923)
+private val Accent = Color(0xFFFF1744)
+private val Muted = Color(0xFF9EA2B2)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { BongPlayApp() }
+    }
+}
+
+data class Tile(val title: String, val emoji: String, val detail: String)
+
+@Composable
+fun BongPlayApp() {
+    var page by remember { mutableStateOf("Home") }
+    var selected by remember { mutableStateOf("Featured Demo") }
+    var playerUrl by remember { mutableStateOf("") }
+    var showPlayer by remember { mutableStateOf(false) }
+    val categories = listOf(
+        Tile("Movies", "🎬", "Films and premieres"),
+        Tile("Series", "📺", "Binge-worthy shows"),
+        Tile("Anime", "🌸", "Anime collection"),
+        Tile("Kids", "🧸", "Cartoons for kids"),
+        Tile("Live TV", "📡", "Live channels"),
+        Tile("Cricket", "🏏", "Cricket coverage"),
+        Tile("WWE", "🤼", "Wrestling"),
+        Tile("Sports", "⚽", "More sports"),
+        Tile("More", "•••", "Explore more")
+    )
+    MaterialTheme(colorScheme = darkColorScheme(
+        background = Bg, surface = Panel, primary = Accent,
+        onBackground = Color.White, onSurface = Color.White
+    )) {
+        Surface(Modifier.fillMaxSize(), color = Bg) {
+            if (showPlayer) {
+                PlayerScreen(
+                    title = selected,
+                    url = playerUrl,
+                    onUrlChange = { playerUrl = it },
+                    onBack = { showPlayer = false }
+                )
+            } else {
+                Column(Modifier.fillMaxSize()) {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(bottom = 18.dp)
+                    ) {
+                        item {
+                            Header(onSearch = { page = "Search" })
+                            if (page == "Home") {
+                                Hero(onWatch = {
+                                    selected = "Featured Demo"
+                                    playerUrl = ""
+                                    showPlayer = true
+                                })
+                                SectionTitle("Continue Watching")
+                                ContinueCard(onClick = {
+                                    selected = "Continue Watching Demo"; showPlayer = true
+                                })
+                                SectionTitle("Categories")
+                                CategoryGrid(categories) { tile -> page = tile.title }
+                                SectionTitle("Trending Now")
+                                PosterRow(listOf("Joker", "Avatar", "Stranger Things", "New Releases")) {
+                                    selected = it; playerUrl = ""; showPlayer = true
+                                }
+                            } else {
+                                SectionTitle(page)
+                                Text(
+                                    text = if (page == "Search") "Search catalogue will be connected here." else "Demo collection • Streams can be added later.",
+                                    color = Muted, modifier = Modifier.padding(18.dp)
+                                )
+                                PosterRow(listOf("Featured Demo", "New Releases", "Popular Picks")) {
+                                    selected = it; playerUrl = ""; showPlayer = true
+                                }
+                            }
+                        }
+                    }
+                    BottomNav(page) { page = it }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun Header(onSearch: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().background(Bg).padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("▶", color = Color(0xFFB13BFF), fontSize = 30.sp, fontWeight = FontWeight.Black)
+        Spacer(Modifier.width(8.dp))
+        Text("Bong ", fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+        Text("Play", color = Accent, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+        Spacer(Modifier.weight(1f))
+        IconButton(onClick = onSearch) { Icon(Icons.Default.Search, "Search", tint = Color.White) }
+        Icon(Icons.Default.NotificationsNone, null, tint = Color.White, modifier = Modifier.size(25.dp))
+    }
+}
+
+@Composable
+fun Hero(onWatch: () -> Unit) {
+    Box(
+        Modifier.fillMaxWidth().height(255.dp)
+            .background(Brush.linearGradient(listOf(Color(0xFF32134D), Color(0xFF102C45), Color(0xFF090A10))))
+            .padding(20.dp),
+        contentAlignment = Alignment.BottomStart
+    ) {
+        Column {
+            Text("BONG PLAY ORIGINAL", color = Color(0xFFFF8AAB), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(8.dp))
+            Text("FEATURED", fontSize = 34.sp, fontWeight = FontWeight.Black)
+            Text("Action  •  Drama  •  Adventure", color = Color.LightGray, fontSize = 13.sp)
+            Spacer(Modifier.height(14.dp))
+            Button(onClick = onWatch, colors = ButtonDefaults.buttonColors(containerColor = Accent)) {
+                Icon(Icons.Default.PlayArrow, null); Text("  Watch Now")
+            }
+        }
+    }
+}
+
+@Composable
+fun SectionTitle(title: String) {
+    Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(4.dp).height(22.dp).background(Accent, RoundedCornerShape(4.dp)))
+        Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 10.dp))
+        Spacer(Modifier.weight(1f))
+        Text("See all  ›", color = Muted, fontSize = 12.sp)
+    }
+}
+
+@Composable
+fun ContinueCard(onClick: () -> Unit) {
+    Row(
+        Modifier.padding(horizontal = 18.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp))
+            .background(Panel).clickable(onClick = onClick).padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.size(76.dp, 56.dp).clip(RoundedCornerShape(8.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF123A55), Color(0xFF34213D)))),
+            contentAlignment = Alignment.Center) { Text("▶", fontSize = 25.sp) }
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text("Continue Watching", fontWeight = FontWeight.SemiBold)
+            Text("Demo title  •  Resume playback", color = Muted, fontSize = 11.sp)
+            Spacer(Modifier.height(8.dp))
+            LinearProgressIndicator(progress = { 0.42f }, color = Accent, trackColor = Color.DarkGray)
+        }
+        Icon(Icons.Default.PlayCircle, null, tint = Color.White, modifier = Modifier.size(30.dp))
+    }
+}
+
+@Composable
+fun CategoryGrid(items: List<Tile>, onClick: (Tile) -> Unit) {
+    Column(Modifier.padding(horizontal = 14.dp)) {
+        items.chunked(3).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                row.forEach { tile ->
+                    Column(
+                        Modifier.weight(1f).padding(vertical = 4.dp)
+                            .height(94.dp).clip(RoundedCornerShape(12.dp))
+                            .background(Brush.linearGradient(listOf(Color(0xFF28233A), Color(0xFF142B3C))))
+                            .clickable { onClick(tile) }.padding(8.dp),
+                        verticalArrangement = Arrangement.Bottom
+                    ) {
+                        Text(tile.emoji, fontSize = 26.sp)
+                        Text(tile.title, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                }
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+fun PosterRow(titles: List<String>, onClick: (String) -> Unit) {
+    Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+        titles.forEachIndexed { index, title ->
+            Column(Modifier.padding(end = 10.dp).width(124.dp).clickable { onClick(title) }) {
+                Box(
+                    Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(10.dp))
+                        .background(Brush.linearGradient(
+                            listOf(
+                                listOf(Color(0xFF39233C), Color(0xFF132D42)),
+                                listOf(Color(0xFF1E3B48), Color(0xFF4A1F32)),
+                                listOf(Color(0xFF152B54), Color(0xFF39223C)),
+                                listOf(Color(0xFF3A251D), Color(0xFF171B2D))
+                            )[index % 4]
+                        )),
+                    contentAlignment = Alignment.Center
+                ) { Text("▶", fontSize = 28.sp, color = Color.White) }
+                Text(title, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+            }
+        }
+    }
+}
+
+@Composable
+fun BottomNav(current: String, onSelect: (String) -> Unit) {
+    val items = listOf("Home", "Movies", "Series", "Live TV", "Profile")
+    NavigationBar(containerColor = Color(0xFF101117), contentColor = Color.White) {
+        items.forEachIndexed { index, item ->
+            NavigationBarItem(
+                selected = current == item,
+                onClick = { onSelect(item) },
+                icon = {
+                    Icon(
+                        when (index) {
+                            0 -> Icons.Default.Home
+                            1 -> Icons.Default.Movie
+                            2 -> Icons.Default.VideoLibrary
+                            3 -> Icons.Default.Tv
+                            else -> Icons.Default.Person
+                        }, contentDescription = item
+                    )
+                },
+                label = { Text(item, fontSize = 10.sp) },
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = Accent, selectedTextColor = Accent,
+                    indicatorColor = Color(0xFF35202A), unselectedIconColor = Muted,
+                    unselectedTextColor = Muted
+                )
+            )
+        }
+    }
+}
+
+@Composable
+fun PlayerScreen(title: String, url: String, onUrlChange: (String) -> Unit, onBack: () -> Unit) {
+    val context = LocalContext.current
+    var mode by remember { mutableStateOf("Built-in") }
+    var activeUrl by remember { mutableStateOf(url) }
+    val player = remember { ExoPlayer.Builder(context).build() }
+    DisposableEffect(Unit) { onDispose { player.release() } }
+    Column(Modifier.fillMaxSize().background(Bg)) {
+        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, null) }
+            Column {
+                Text("Bong Play", color = Accent, fontWeight = FontWeight.Bold)
+                Text(title, fontSize = 13.sp, color = Muted)
+            }
+        }
+        Row(Modifier.fillMaxWidth().height(230.dp).background(Color.Black), verticalAlignment = Alignment.CenterVertically) {
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { ctx -> PlayerView(ctx).apply { this.player = player; useController = true } }
+            )
+        }
+        Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = mode == "Built-in", onClick = { mode = "Built-in" }, label = { Text("Built-in Player") })
+            FilterChip(selected = mode == "VLC", onClick = { mode = "VLC" }, label = { Text("Open in VLC") })
+        }
+        OutlinedTextField(
+            value = activeUrl, onValueChange = onUrlChange,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            label = { Text("Stream URL (M3U8 / MP4)") },
+            singleLine = true
+        )
+        Button(
+            onClick = {
+                val uri = Uri.parse(activeUrl.trim())
+                if (activeUrl.startsWith("http")) {
+                    if (mode == "VLC") {
+                        val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "video/*")
+                        intent.setPackage("org.videolan.vlc")
+                        try { context.startActivity(intent) }
+                        catch (_: Exception) { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
+                    } else {
+                        player.setMediaItem(MediaItem.fromUri(uri))
+                        player.prepare()
+                        player.play()
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Accent)
+        ) { Text(if (mode == "VLC") "Open with VLC" else "Play Stream") }
+        Text(
+            "M3U playlist import and server selection will be added in the next phase.",
+            color = Muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp)
+        )
+    }
+}
