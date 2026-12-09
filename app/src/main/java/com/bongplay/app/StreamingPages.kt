@@ -22,7 +22,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -36,7 +35,7 @@ private val StreamPanel = Color(0xFF171923)
 private val StreamAccent = Color(0xFFFF1744)
 
 @Composable
-fun StreamingDetailPage(item: TmdbItem, kind: ContentKind, token: String, onBack: () -> Unit) {
+fun StreamingDetailPage(item: TmdbItem, kind: ContentKind, token: String, onBack: () -> Unit, onOpenRecommendation: (TmdbItem) -> Unit) {
     var season by remember(item.id) { mutableIntStateOf(1) }
     var episode by remember(item.id) { mutableIntStateOf(1) }
     var animeLanguage by remember(item.id) { mutableStateOf(AnimeLanguage.SUB) }
@@ -49,7 +48,6 @@ fun StreamingDetailPage(item: TmdbItem, kind: ContentKind, token: String, onBack
     var resolveMessage by remember(item.id) { mutableStateOf("") }
     var recommendations by remember(item.id) { mutableStateOf<List<TmdbItem>>(emptyList()) }
     val providers = remember(kind) { ProviderCatalog.forKind(kind) }
-    val context = LocalContext.current
 
     fun makeUrl(index: Int): String? {
         val p = providers.getOrNull(index) ?: return null
@@ -163,10 +161,7 @@ fun StreamingDetailPage(item: TmdbItem, kind: ContentKind, token: String, onBack
         }
         LazyRow(contentPadding=PaddingValues(horizontal=12.dp, vertical=4.dp), horizontalArrangement=Arrangement.spacedBy(10.dp)) {
             items(recommendations) { rec ->
-                Column(Modifier.width(104.dp).clickable {
-                    // Open the related item in the same category from the parent screen callback path.
-                    (context as? android.app.Activity)?.let { }
-                }) {
+                Column(Modifier.width(104.dp).clickable { onOpenRecommendation(rec) }) {
                     AsyncImage(model=rec.posterUrl,contentDescription=rec.title,modifier=Modifier.fillMaxWidth().height(142.dp).clip(RoundedCornerShape(9.dp)))
                     Text(rec.title,color=Color.White,fontSize=11.sp,maxLines=2,modifier=Modifier.padding(top=5.dp))
                 }
