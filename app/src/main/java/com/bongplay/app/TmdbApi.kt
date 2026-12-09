@@ -62,6 +62,7 @@ object TmdbApi {
             return JSONObject(c.inputStream.bufferedReader().use { it.readText() }).optJSONObject("data")?.optJSONObject("Media")?.optInt("id")?.takeIf { it > 0 }
         } finally { c.disconnect() }
     }
+    fun similar(token: String, type: String, id: Int): List<TmdbItem> = parse(request(token, "/$type/$id/similar?language=en-US&page=1"))
     fun loadAnime(token: String, query: String, page: Int = 1): List<TmdbItem> {
         val q = if (query.isBlank()) "" else "&with_text_query=" + URLEncoder.encode(query, "UTF-8")
         return parse(request(token, "/discover/tv?language=en-US&sort_by=popularity.desc&with_genres=16&with_original_language=ja&page=$page$q"))
