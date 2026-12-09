@@ -45,6 +45,23 @@ object TmdbApi {
         return (parse(request(token, "/search/movie?query=$q&language=en-US&page=1")) +
             parse(request(token, "/search/tv?query=$q&language=en-US&page=1"))).take(40)
     }
+    fun externalId(token: String, kind: String, id: Int, source: String = "imdb_id"): String? {
+        val json = request(token, "/$kind/$id/external_ids")
+        return json.optString(source).takeIf { it.isNotBlank() && it != "null" }
+    }
+    fun findAniListId(title: String): Int? {
+        val query = """query (${"$"}search: String) { Media(search: ${"$"}search, type: ANIME) { id } }"""
+        val body = JSONObject().put("query", query).put("variables", JSONObject().put("search", title))
+        val c = URL("https://graphql.anilist.co").openConnection() as HttpURLConnection
+        c.requestMethod = "POST"; c.doOutput = true
+        c.setRequestProperty("Content-Type", "application/json"); c.setRequestProperty("Accept", "application/json")
+        c.connectTimeout = 12000; c.readTimeout = 15000
+        try {
+            c.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            if (c.responseCode !in 200..299) return null
+            return JSONObject(c.inputStream.bufferedReader().use { it.readText() }).optJSONObject("data")?.optJSONObject("Media")?.optInt("id")?.takeIf { it > 0 }
+        } finally { c.disconnect() }
+    }
     fun loadAnime(token: String, query: String, page: Int = 1): List<TmdbItem> {
         val q = if (query.isBlank()) "" else "&with_text_query=" + URLEncoder.encode(query, "UTF-8")
         return parse(request(token, "/discover/tv?language=en-US&sort_by=popularity.desc&with_genres=16&with_original_language=ja&page=$page$q"))
