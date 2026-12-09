@@ -1,6 +1,5 @@
 package com.bongplay.app
 
-import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -27,6 +26,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import androidx.compose.ui.viewinterop.AndroidView
@@ -265,11 +267,32 @@ fun BottomNav(current: String, onSelect: (String) -> Unit) {
 fun PlayerScreen(title: String, url: String, onUrlChange: (String) -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
-    var mode by remember { mutableStateOf("Built-in") }
     var activeUrl by remember { mutableStateOf(url) }
+    var playerStatus by remember { mutableStateOf("একটি M3U8 বা MP4 URL পেস্ট করুন") }
     var urlError by remember { mutableStateOf("") }
     val player = remember { ExoPlayer.Builder(context).build() }
-    DisposableEffect(Unit) { onDispose { player.release() } }
+
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                playerStatus = when (playbackState) {
+                    Player.STATE_BUFFERING -> "স্ট্রিম লোড হচ্ছে..."
+                    Player.STATE_READY -> "স্ট্রিম চলছে"
+                    Player.STATE_ENDED -> "স্ট্রিম শেষ"
+                    else -> playerStatus
+                }
+            }
+            override fun onPlayerError(error: PlaybackException) {
+                urlError = "প্লে করা যায়নি: " + (error.cause?.message ?: error.message ?: "স্ট্রিম/ফরম্যাট/সার্ভার সমস্যা")
+                playerStatus = "Playback error"
+            }
+        }
+        player.addListener(listener)
+        onDispose {
+            player.removeListener(listener)
+            player.release()
+        }
+    }
 
     fun playStream() {
         val cleanUrl = activeUrl.trim()
@@ -278,45 +301,42 @@ fun PlayerScreen(title: String, url: String, onUrlChange: (String) -> Unit, onBa
             return
         }
         urlError = ""
+        playerStatus = "স্ট্রিম লোড হচ্ছে..."
         val uri = Uri.parse(cleanUrl)
-        if (mode == "VLC") {
-            val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "video/*").apply {
-                setPackage("org.videolan.vlc")
-            }
-            try {
-                context.startActivity(intent)
-            } catch (_: Exception) {
-                try {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, uri))
-                } catch (_: Exception) {
-                    urlError = "VLC বা অন্য কোনো compatible player পাওয়া যায়নি"
-                }
-            }
-        } else {
-            player.setMediaItem(MediaItem.fromUri(uri))
-            player.prepare()
-            player.play()
+        val path = (uri.path ?: "").lowercase()
+        val itemBuilder = MediaItem.Builder().setUri(uri)
+        if (path.endsWith(".m3u8")) {
+            itemBuilder.setMimeType(MimeTypes.APPLICATION_M3U8)
+        } else if (path.endsWith(".mp4")) {
+            itemBuilder.setMimeType(MimeTypes.VIDEO_MP4)
         }
+        player.stop()
+        player.clearMediaItems()
+        player.setMediaItem(itemBuilder.build())
+        player.prepare()
+        player.playWhenReady = true
     }
 
     Column(Modifier.fillMaxSize().background(Bg)) {
         Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, null) }
             Column {
-                Text("Bong Play", color = Accent, fontWeight = FontWeight.Bold)
+                Text("Bong Play Player", color = Accent, fontWeight = FontWeight.Bold)
                 Text(title, fontSize = 13.sp, color = Muted)
             }
         }
-        Row(Modifier.fillMaxWidth().height(230.dp).background(Color.Black), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.fillMaxWidth().height(230.dp).background(Color.Black)) {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
-                factory = { ctx -> PlayerView(ctx).apply { this.player = player; useController = true } }
+                factory = { ctx -> PlayerView(ctx).apply {
+                    this.player = player
+                    useController = true
+                    controllerAutoShow = true
+                } }
             )
         }
-        Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = mode == "Built-in", onClick = { mode = "Built-in" }, label = { Text("Built-in Player") })
-            FilterChip(selected = mode == "VLC", onClick = { mode = "VLC" }, label = { Text("Open in VLC") })
-        }
+        Text(playerStatus, color = Muted, fontSize = 12.sp,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
         OutlinedTextField(
             value = activeUrl,
             onValueChange = {
@@ -326,12 +346,14 @@ fun PlayerScreen(title: String, url: String, onUrlChange: (String) -> Unit, onBa
             },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             label = { Text("Stream URL (M3U8 / MP4)") },
-            placeholder = { Text("https://example.com/live.m3u8") },
-            singleLine = true
+            placeholder = { Text("http://example.com/live.m3u8") },
+            singleLine = false,
+            minLines = 2,
+            maxLines = 3
         )
         if (urlError.isNotBlank()) {
             Text(urlError, color = Color(0xFFFF6B6B), fontSize = 12.sp,
-                modifier = Modifier.padding(horizontal = 18.dp, vertical = 5.dp))
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp))
         }
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
@@ -359,11 +381,11 @@ fun PlayerScreen(title: String, url: String, onUrlChange: (String) -> Unit, onBa
                 colors = ButtonDefaults.buttonColors(containerColor = Accent)
             ) {
                 Icon(Icons.Default.PlayArrow, null)
-                Text(if (mode == "VLC") "  Open VLC" else "  Test / Play")
+                Text("  Test / Play")
             }
         }
         Text(
-            "M3U8 বা MP4-এর direct stream URL পেস্ট করে Test / Play চাপুন।",
+            "ভিডিও Bong Play-এর নিজস্ব Player-এই চলবে। M3U8 ও MP4 direct URL সমর্থিত।",
             color = Muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp)
         )
     }
