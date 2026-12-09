@@ -34,9 +34,9 @@ object TmdbApi {
             TmdbItem(o.optInt("id"), title, if (p.isNotBlank() && p != "null") "https://image.tmdb.org/t/p/w500$p" else "", date.take(4), String.format("%.1f", o.optDouble("vote_average", 0.0)))
         }
     }
-    fun load(token: String, type: String, query: String): List<TmdbItem> {
-        val path = if (query.isBlank()) "/$type/popular?language=en-US&page=1"
-            else "/search/$type?language=en-US&page=1&query=" + URLEncoder.encode(query, "UTF-8")
+    fun load(token: String, type: String, query: String, page: Int = 1): List<TmdbItem> {
+        val path = if (query.isBlank()) "/$type/popular?language=en-US&page=$page"
+            else "/search/$type?language=en-US&page=$page&query=" + URLEncoder.encode(query, "UTF-8")
         return parse(request(token, path))
     }
     fun search(token: String, query: String): List<TmdbItem> {
@@ -45,8 +45,8 @@ object TmdbApi {
         return (parse(request(token, "/search/movie?query=$q&language=en-US&page=1")) +
             parse(request(token, "/search/tv?query=$q&language=en-US&page=1"))).take(40)
     }
-    fun loadAnime(token: String, query: String): List<TmdbItem> {
+    fun loadAnime(token: String, query: String, page: Int = 1): List<TmdbItem> {
         val q = if (query.isBlank()) "" else "&with_text_query=" + URLEncoder.encode(query, "UTF-8")
-        return parse(request(token, "/discover/tv?language=en-US&sort_by=popularity.desc&with_genres=16&with_original_language=ja&page=1$q"))
+        return parse(request(token, "/discover/tv?language=en-US&sort_by=popularity.desc&with_genres=16&with_original_language=ja&page=$page$q"))
     }
 }
