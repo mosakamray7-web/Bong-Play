@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -263,10 +264,41 @@ fun BottomNav(current: String, onSelect: (String) -> Unit) {
 @Composable
 fun PlayerScreen(title: String, url: String, onUrlChange: (String) -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
+    val clipboardManager = LocalClipboardManager.current
     var mode by remember { mutableStateOf("Built-in") }
     var activeUrl by remember { mutableStateOf(url) }
+    var urlError by remember { mutableStateOf("") }
     val player = remember { ExoPlayer.Builder(context).build() }
     DisposableEffect(Unit) { onDispose { player.release() } }
+
+    fun playStream() {
+        val cleanUrl = activeUrl.trim()
+        if (!cleanUrl.startsWith("http://", true) && !cleanUrl.startsWith("https://", true)) {
+            urlError = "সঠিক http:// অথবা https:// Stream URL দিন"
+            return
+        }
+        urlError = ""
+        val uri = Uri.parse(cleanUrl)
+        if (mode == "VLC") {
+            val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "video/*").apply {
+                setPackage("org.videolan.vlc")
+            }
+            try {
+                context.startActivity(intent)
+            } catch (_: Exception) {
+                try {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+                } catch (_: Exception) {
+                    urlError = "VLC বা অন্য কোনো compatible player পাওয়া যায়নি"
+                }
+            }
+        } else {
+            player.setMediaItem(MediaItem.fromUri(uri))
+            player.prepare()
+            player.play()
+        }
+    }
+
     Column(Modifier.fillMaxSize().background(Bg)) {
         Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, null) }
@@ -286,32 +318,52 @@ fun PlayerScreen(title: String, url: String, onUrlChange: (String) -> Unit, onBa
             FilterChip(selected = mode == "VLC", onClick = { mode = "VLC" }, label = { Text("Open in VLC") })
         }
         OutlinedTextField(
-            value = activeUrl, onValueChange = onUrlChange,
+            value = activeUrl,
+            onValueChange = {
+                activeUrl = it
+                onUrlChange(it)
+                urlError = ""
+            },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             label = { Text("Stream URL (M3U8 / MP4)") },
+            placeholder = { Text("https://example.com/live.m3u8") },
             singleLine = true
         )
-        Button(
-            onClick = {
-                val uri = Uri.parse(activeUrl.trim())
-                if (activeUrl.startsWith("http")) {
-                    if (mode == "VLC") {
-                        val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "video/*")
-                        intent.setPackage("org.videolan.vlc")
-                        try { context.startActivity(intent) }
-                        catch (_: Exception) { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
+        if (urlError.isNotBlank()) {
+            Text(urlError, color = Color(0xFFFF6B6B), fontSize = 12.sp,
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 5.dp))
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            OutlinedButton(
+                onClick = {
+                    val pasted = clipboardManager.getText()?.text?.trim().orEmpty()
+                    if (pasted.isNotBlank()) {
+                        activeUrl = pasted
+                        onUrlChange(pasted)
+                        urlError = ""
                     } else {
-                        player.setMediaItem(MediaItem.fromUri(uri))
-                        player.prepare()
-                        player.play()
+                        urlError = "Clipboard-এ কোনো URL পাওয়া যায়নি"
                     }
-                }
-            },
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Accent)
-        ) { Text(if (mode == "VLC") "Open with VLC" else "Play Stream") }
+                },
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(Icons.Default.ContentPaste, null)
+                Text("  Paste")
+            }
+            Button(
+                onClick = { playStream() },
+                modifier = Modifier.weight(1.4f),
+                colors = ButtonDefaults.buttonColors(containerColor = Accent)
+            ) {
+                Icon(Icons.Default.PlayArrow, null)
+                Text(if (mode == "VLC") "  Open VLC" else "  Test / Play")
+            }
+        }
         Text(
-            "M3U playlist import and server selection will be added in the next phase.",
+            "M3U8 বা MP4-এর direct stream URL পেস্ট করে Test / Play চাপুন।",
             color = Muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp)
         )
     }
