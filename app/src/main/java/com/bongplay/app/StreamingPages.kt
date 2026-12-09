@@ -129,7 +129,9 @@ fun StreamingDetailPage(item: TmdbItem, kind: ContentKind, token: String, onBack
             val playerHeight = maxWidth * 9f / 16f
             Box(Modifier.fillMaxWidth().height(playerHeight).background(Color.Black)) {
                 if (selectedUrl != null) {
-                    ProviderWebPlayer(url=selectedUrl!!, modifier=Modifier.fillMaxSize(), onWebViewCreated={ activeWebView = it })
+                    key(item.id) {
+                        ProviderWebPlayer(url=selectedUrl!!, modifier=Modifier.fillMaxSize(), onWebViewCreated={ activeWebView = it })
+                    }
                 } else {
                     Column(Modifier.align(Alignment.Center), horizontalAlignment=Alignment.CenterHorizontally) {
                         CircularProgressIndicator(color=StreamAccent, modifier=Modifier.size(28.dp))
