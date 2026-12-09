@@ -128,7 +128,10 @@ fun StreamingDetailPage(item: TmdbItem, kind: ContentKind, token: String, onBack
         // Keep the complete 16:9 video viewport visible; the rest of the page scrolls below it.
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val playerHeight = maxWidth * 9f / 16f
-            Box(Modifier.fillMaxWidth().height(playerHeight).background(Color.Black)) {
+            Box(
+                Modifier.fillMaxWidth().padding(horizontal=10.dp).height((maxWidth - 20.dp) * 9f / 16f)
+                    .clip(RoundedCornerShape(14.dp)).background(Color.Black)
+            ) {
                 if (selectedUrl != null) {
                     key(item.id) {
                         ProviderWebPlayer(url=selectedUrl!!, modifier=Modifier.fillMaxSize(), onWebViewCreated={ activeWebView = it })
@@ -200,6 +203,20 @@ private fun CompactNumberField(label: String, value: Int, onChange: (Int)->Unit)
         label={Text(label,fontSize=10.sp)},singleLine=true,modifier=Modifier.width(112.dp),textStyle=androidx.compose.ui.text.TextStyle(fontSize=13.sp))
 }
 
+private val blockedAdHosts = setOf(
+    "doubleclick.net", "googlesyndication.com", "googleadservices.com",
+    "adservice.google.com", "adnxs.com", "popads.net", "popcash.net",
+    "exoclick.com", "trafficjunky.net", "taboola.com", "outbrain.com",
+    "criteo.com", "zedo.com", "propellerads.com", "adsterra.com",
+    "onclickalgo.com", "onclickperformance.com"
+)
+
+private fun isBlockedAdUrl(rawUrl: String?): Boolean {
+    val host = runCatching { android.net.Uri.parse(rawUrl ?: return false).host?.lowercase() }.getOrNull()
+        ?: return false
+    return blockedAdHosts.any { host == it || host.endsWith(".$it") }
+}
+
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 private fun ProviderWebPlayer(url: String, modifier: Modifier = Modifier, onWebViewCreated: (WebView) -> Unit) {
@@ -218,11 +235,24 @@ private fun ProviderWebPlayer(url: String, modifier: Modifier = Modifier, onWebV
             settings.allowFileAccess=false
             settings.allowContentAccess=false
             settings.mixedContentMode=android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-            webChromeClient=WebChromeClient()
+            webChromeClient=object : WebChromeClient() {
+                override fun onCreateWindow(view: WebView?, isDialog: Boolean, isUserGesture: Boolean, resultMsg: android.os.Message?): Boolean = false
+            }
             webViewClient=object: WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                    val target = request.url.toString()
                     val scheme=request.url.scheme?.lowercase()
-                    return scheme!="https" && scheme!="http"
+                    return isBlockedAdUrl(target) || (scheme!="https" && scheme!="http")
+                }
+
+                override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): android.webkit.WebResourceResponse? {
+                    if (isBlockedAdUrl(request.url.toString())) {
+                        return android.webkit.WebResourceResponse(
+                            "text/plain", "utf-8", 204, "No Content",
+                            emptyMap(), java.io.ByteArrayInputStream(ByteArray(0))
+                        )
+                    }
+                    return super.shouldInterceptRequest(view, request)
                 }
             }
             loadUrl(url)
