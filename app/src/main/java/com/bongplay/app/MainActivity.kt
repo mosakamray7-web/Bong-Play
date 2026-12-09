@@ -409,27 +409,23 @@ fun BottomNav(current: String, onSelect: (String) -> Unit) {
 @Composable
 fun PlayerScreen(title: String, url: String, onUrlChange: (String) -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
-    val clipboardManager = LocalClipboardManager.current
-    var activeUrl by remember { mutableStateOf(url) }
-    var isLandscape by remember { mutableStateOf(false) }
     val activity = context as? Activity
-    var playerStatus by remember { mutableStateOf("একটি M3U8 বা MP4 URL পেস্ট করুন") }
-    var urlError by remember { mutableStateOf("") }
+    var isLandscape by remember { mutableStateOf(false) }
+    var playerStatus by remember { mutableStateOf("") }
     val player = remember { ExoPlayer.Builder(context).build() }
 
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 playerStatus = when (playbackState) {
-                    Player.STATE_BUFFERING -> "স্ট্রিম লোড হচ্ছে..."
-                    Player.STATE_READY -> "স্ট্রিম চলছে"
-                    Player.STATE_ENDED -> "স্ট্রিম শেষ"
+                    Player.STATE_BUFFERING -> "লোড হচ্ছে..."
+                    Player.STATE_READY -> ""
+                    Player.STATE_ENDED -> "ভিডিও শেষ"
                     else -> playerStatus
                 }
             }
             override fun onPlayerError(error: PlaybackException) {
-                urlError = "প্লে করা যায়নি: " + (error.cause?.message ?: error.message ?: "স্ট্রিম/ফরম্যাট/সার্ভার সমস্যা")
-                playerStatus = "Playback error"
+                playerStatus = "এই চ্যানেলটি এখন চালানো যাচ্ছে না"
             }
         }
         player.addListener(listener)
@@ -440,43 +436,45 @@ fun PlayerScreen(title: String, url: String, onUrlChange: (String) -> Unit, onBa
         }
     }
 
-    fun playStream() {
-        val cleanUrl = activeUrl.trim()
-        if (!cleanUrl.startsWith("http://", true) && !cleanUrl.startsWith("https://", true)) {
-            urlError = "সঠিক http:// অথবা https:// Stream URL দিন"
-            return
+    LaunchedEffect(url) {
+        if (url.isBlank()) {
+            playerStatus = "এই কনটেন্টের প্লে লিংক এখনো যোগ করা হয়নি"
+        } else {
+            try {
+                val uri = Uri.parse(url.trim())
+                val path = (uri.path ?: "").lowercase()
+                val itemBuilder = MediaItem.Builder().setUri(uri)
+                if (path.endsWith(".m3u8")) itemBuilder.setMimeType(MimeTypes.APPLICATION_M3U8)
+                else if (path.endsWith(".mp4")) itemBuilder.setMimeType(MimeTypes.VIDEO_MP4)
+                playerStatus = "লোড হচ্ছে..."
+                player.setMediaItem(itemBuilder.build())
+                player.prepare()
+                player.playWhenReady = true
+            } catch (_: Exception) {
+                playerStatus = "এই চ্যানেলটি এখন চালানো যাচ্ছে না"
+            }
         }
-        urlError = ""
-        playerStatus = "স্ট্রিম লোড হচ্ছে..."
-        val uri = Uri.parse(cleanUrl)
-        val path = (uri.path ?: "").lowercase()
-        val itemBuilder = MediaItem.Builder().setUri(uri)
-        if (path.endsWith(".m3u8")) {
-            itemBuilder.setMimeType(MimeTypes.APPLICATION_M3U8)
-        } else if (path.endsWith(".mp4")) {
-            itemBuilder.setMimeType(MimeTypes.VIDEO_MP4)
-        }
-        player.stop()
-        player.clearMediaItems()
-        player.setMediaItem(itemBuilder.build())
-        player.prepare()
-        player.playWhenReady = true
     }
 
     Column(Modifier.fillMaxSize().background(Bg)) {
-        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, null) }
-            Column {
-                Text("Bong Play Player", color = Accent, fontWeight = FontWeight.Bold)
-                Text(title, fontSize = 13.sp, color = Muted)
-            }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = {
+                activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                onBack()
+            }) { Icon(Icons.Default.ArrowBack, null) }
+            Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             Spacer(Modifier.weight(1f))
             TextButton(onClick = {
                 isLandscape = !isLandscape
                 activity?.requestedOrientation = if (isLandscape) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
             }) { Text(if (isLandscape) "Portrait" else "Rotate", color = Accent) }
         }
-        Box(Modifier.fillMaxWidth().height(if (isLandscape) 0.dp else 230.dp).then(if (isLandscape) Modifier.weight(1f) else Modifier).background(Color.Black)) {
+        Box(
+            Modifier.fillMaxWidth()
+                .then(if (isLandscape) Modifier.weight(1f) else Modifier.height(240.dp))
+                .background(Color.Black),
+            contentAlignment = Alignment.Center
+        ) {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { ctx -> PlayerView(ctx).apply {
@@ -485,59 +483,11 @@ fun PlayerScreen(title: String, url: String, onUrlChange: (String) -> Unit, onBa
                     controllerAutoShow = true
                 } }
             )
-        }
-        Text(playerStatus, color = Muted, fontSize = 12.sp,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
-        OutlinedTextField(
-            value = activeUrl,
-            onValueChange = {
-                activeUrl = it
-                onUrlChange(it)
-                urlError = ""
-            },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            label = { Text("Stream URL (M3U8 / MP4)") },
-            placeholder = { Text("http://example.com/live.m3u8") },
-            singleLine = false,
-            minLines = 2,
-            maxLines = 3
-        )
-        if (urlError.isNotBlank()) {
-            Text(urlError, color = Color(0xFFFF6B6B), fontSize = 12.sp,
-                modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp))
-        }
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            OutlinedButton(
-                onClick = {
-                    val pasted = clipboardManager.getText()?.text?.trim().orEmpty()
-                    if (pasted.isNotBlank()) {
-                        activeUrl = pasted
-                        onUrlChange(pasted)
-                        urlError = ""
-                    } else {
-                        urlError = "Clipboard-এ কোনো URL পাওয়া যায়নি"
-                    }
-                },
-                modifier = Modifier.weight(1f)
-            ) {
-                Icon(Icons.Default.ContentPaste, null)
-                Text("  Paste")
-            }
-            Button(
-                onClick = { playStream() },
-                modifier = Modifier.weight(1.4f),
-                colors = ButtonDefaults.buttonColors(containerColor = Accent)
-            ) {
-                Icon(Icons.Default.PlayArrow, null)
-                Text("  Test / Play")
+            if (playerStatus.isNotBlank()) {
+                Text(playerStatus, color = Color.White, fontSize = 13.sp,
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp))
             }
         }
-        Text(
-            "ভিডিও Bong Play-এর নিজস্ব Player-এই চলবে। M3U8 ও MP4 direct URL সমর্থিত।",
-            color = Muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp)
-        )
+        if (!isLandscape) Spacer(Modifier.weight(1f))
     }
 }
