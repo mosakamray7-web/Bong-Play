@@ -37,6 +37,7 @@ private val Bg = Color(0xFF08090D)
 private val Panel = Color(0xFF171923)
 private val Accent = Color(0xFFFF1744)
 private val Muted = Color(0xFF9EA2B2)
+private const val BUILT_IN_TMDB_TOKEN = "eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJjNDkxNjM2OTU5OWI4YWM1NjBmMzBkNmQwYmJkZDUwNyIsIm5iZiI6MTc5NTg0OTM0NC42MDE5OTk4LCJzdWIiOiI2YjBhN2M4MDJjOTE0MDFkMjA0ZWUyNWMiLCJzY29wZXMiOlsiYXBpX3JlYWQiXSwidmVyc2lvbiI6MX0.x1obu8X4nDC_WvIN07JaYHl7yLZCBteSGaTf67ZiET4"
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -54,8 +55,7 @@ fun BongPlayApp() {
     var selected by remember { mutableStateOf("Featured Demo") }
     var playerUrl by remember { mutableStateOf("") }
     var showPlayer by remember { mutableStateOf(false) }
-    var token by remember { mutableStateOf(context.getSharedPreferences("bongplay", 0).getString("tmdb_token", "") ?: "") }
-    var tokenDraft by remember { mutableStateOf(token) }
+    val token = BUILT_IN_TMDB_TOKEN
     var searchText by remember { mutableStateOf("") }
     var items by remember { mutableStateOf<List<TmdbItem>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
@@ -107,16 +107,11 @@ fun BongPlayApp() {
                                     if (error.isNotBlank()) Text(error, color = Color(0xFFFF7777), modifier = Modifier.padding(16.dp))
                                 }
                                 "Profile" -> {
-                                    SectionTitle("TMDB Settings")
-                                    OutlinedTextField(value = tokenDraft, onValueChange = { tokenDraft = it },
-                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                                        label = { Text("TMDB Bearer Token") }, minLines = 3, maxLines = 5)
-                                    Button(onClick = {
-                                        token = tokenDraft.trim()
-                                        context.getSharedPreferences("bongplay", 0).edit().putString("tmdb_token", token).apply()
-                                        page = "Home"
-                                    }, modifier = Modifier.padding(16.dp), colors = ButtonDefaults.buttonColors(containerColor = Accent)) { Text("Save Token") }
-                                    Text("টোকেন শুধু এই ডিভাইসে সেভ হবে; GitHub কোডে থাকবে না।", color = Muted, modifier = Modifier.padding(horizontal = 18.dp))
+                                    SectionTitle("Bong Play")
+                                    Text("TMDB Connected ✓", color = Color(0xFF55D98A), fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp))
+                                    Text("Movies, Series ও Anime-এর তথ্য স্বয়ংক্রিয়ভাবে লোড হবে। কোনো Token সেট করার প্রয়োজন নেই।",
+                                        color = Muted, modifier = Modifier.padding(horizontal = 18.dp))
                                 }
                                 else -> {
                                     SectionTitle(page)
