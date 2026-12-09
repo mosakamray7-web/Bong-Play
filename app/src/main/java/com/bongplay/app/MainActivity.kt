@@ -147,7 +147,8 @@ fun BongPlayApp() {
                 PlayerScreen(title = selected, url = playerUrl, onUrlChange = { playerUrl = it }, onBack = { showPlayer = false })
             } else if (selectedItem != null) {
                 StreamingDetailPage(item = selectedItem!!, kind = selectedKind, token = token,
-                    onBack = { selectedItem = null })
+                    onBack = { selectedItem = null },
+                    onOpenRecommendation = { selectedItem = it })
             } else {
                 Column(Modifier.fillMaxSize()) {
                     LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 18.dp)) {
