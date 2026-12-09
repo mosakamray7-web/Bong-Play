@@ -1,5 +1,7 @@
 package com.bongplay.app
 
+import com.bongplay.app.downloads.DownloadsPage
+
 import android.app.Activity
 import android.content.pm.ActivityInfo
 import android.net.Uri
