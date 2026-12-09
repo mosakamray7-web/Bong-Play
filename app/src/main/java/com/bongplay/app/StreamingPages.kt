@@ -130,7 +130,7 @@ fun StreamingDetailPage(item: TmdbItem, kind: ContentKind, token: String, onBack
             val playerHeight = maxWidth * 9f / 16f
             Box(
                 Modifier.fillMaxWidth().padding(horizontal=10.dp).height((maxWidth - 20.dp) * 9f / 16f)
-                    .clip(RoundedCornerShape(14.dp)).background(Color.Black)
+                    .background(Color.Black)
             ) {
                 if (selectedUrl != null) {
                     key(item.id) {
@@ -224,6 +224,9 @@ private fun ProviderWebPlayer(url: String, modifier: Modifier = Modifier, onWebV
     AndroidView(modifier=modifier.background(Color.Black),factory={
         WebView(context).apply {
             onWebViewCreated(this)
+            // Keep the WebView video surface on the hardware-accelerated rendering path.
+            setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
+            setBackgroundColor(android.graphics.Color.BLACK)
             settings.javaScriptEnabled=true
             settings.domStorageEnabled=true
             settings.useWideViewPort=true
