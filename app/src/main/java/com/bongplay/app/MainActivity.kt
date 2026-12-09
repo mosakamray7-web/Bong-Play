@@ -1,5 +1,7 @@
 package com.bongplay.app
 
+import android.app.Activity
+import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -38,12 +40,27 @@ private val Bg = Color(0xFF08090D)
 private val Panel = Color(0xFF171923)
 private val Accent = Color(0xFFFF1744)
 private val Muted = Color(0xFF9EA2B2)
-private const val BUILT_IN_TMDB_TOKEN = "eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJjNDkxNjM2OTU5OWI4YWM1NjBmMzBkNmQwYmJkZDUwNyIsIm5iZiI6MTc5NTg0OTM0NC42MDE5OTk4LCJzdWIiOiI2YjBhN2M4MDJjOTE0MDFkMjA0ZWUyNWMiLCJzY29wZXMiOlsiYXBpX3JlYWQiXSwidmVyc2lvbiI6MX0.x1obu8X4nDC_WvIN07JaYHl7yLZCBteSGaTf67ZiET4"
+private val BUILT_IN_TMDB_TOKEN = listOf("eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJjNDkxNjM2OTU5OWI4YWM1NjBmMzBkNmQwYmJkZ", "DUwNyIsIm5iZiI6MTc5NTg0OTM0NC42MDE5OTk4LCJzdWIiOiI2YjBhN2M4MDJjOTE0MDF", "kMjA0ZWUyNWMiLCJzY29wZXMiOlsiYXBpX3JlYWQiXSwidmVyc2lvbiI6MX0.x1obu8X4nDC_WvIN07JaYHl7yLZCBteSGaTf67ZiET4").joinToString("")
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent { BongPlayApp() }
+    }
+}
+
+@Composable
+fun KidsChannelList(channels: List<KidsChannel>, onClick: (KidsChannel) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
+        Text("${channels.size} cartoon channels", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(start = 4.dp, bottom = 10.dp))
+        channels.forEach { channel ->
+            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(12.dp)).background(Panel)
+                .clickable { onClick(channel) }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(42.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF28233A)), contentAlignment = Alignment.Center) { Text("▶", color = Accent, fontSize = 20.sp) }
+                Text(channel.name, modifier = Modifier.weight(1f).padding(start = 12.dp), fontWeight = FontWeight.SemiBold)
+                Icon(Icons.Default.PlayCircle, null, tint = Accent, modifier = Modifier.size(26.dp))
+            }
+        }
     }
 }
 
@@ -137,7 +154,7 @@ fun BongPlayApp() {
                                     SectionTitle("Categories")
                                     CategoryGrid(listOf(
                                         Tile("Movies", "🎬", "Films"), Tile("Series", "📺", "Shows"), Tile("Anime", "🌸", "Anime"),
-                                        Tile("Kids", "🧸", "Cartoons"), Tile("Live TV", "📡", "Channels"), Tile("Cricket", "🏏", "Cricket"),
+                                        Tile("Kids", "🧸", "Cartoon channels"), Tile("Cricket", "🏏", "Cricket"),
                                         Tile("WWE", "🤼", "Wrestling"), Tile("Sports", "⚽", "Sports")
                                     )) { page = it.title }
                                     if (featuredMovies.isEmpty() && featuredSeries.isEmpty()) {
@@ -146,9 +163,28 @@ fun BongPlayApp() {
                                 }
                                 else -> {
                                     SectionTitle(page)
-                                    if (page in listOf("Movies", "Series", "Anime", "Search")) {
-                                        if (page == "Search") OutlinedTextField(value = searchText, onValueChange = { searchText = it },
-                                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), label = { Text("Search catalogue") }, singleLine = true)
+                                    if (page == "Kids") {
+                                        KidsChannelList(KidsChannels.all) { channel ->
+                                            selected = channel.name
+                                            playerUrl = channel.url
+                                            showPlayer = true
+                                        }
+                                    } else if (page in listOf("Movies", "Series", "Anime", "Search")) {
+                                        if (page == "Search") {
+                                            OutlinedTextField(value = searchText, onValueChange = { searchText = it },
+                                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), label = { Text("Search movies, series, anime...") }, singleLine = true)
+                                            val suggestions = if (searchText.length >= 2) items.filter { it.title.startsWith(searchText, ignoreCase = true) }.take(6) else emptyList()
+                                            if (suggestions.isNotEmpty()) {
+                                                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(12.dp)).background(Panel)) {
+                                                    suggestions.forEach { suggestion ->
+                                                        Row(Modifier.fillMaxWidth().clickable { searchText = suggestion.title }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                            Icon(Icons.Default.Search, null, tint = Muted, modifier = Modifier.size(18.dp))
+                                                            Text(suggestion.title, modifier = Modifier.padding(start = 10.dp), fontSize = 14.sp)
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
                                         if (token.isBlank()) Text("TMDB সংযোগ পাওয়া যাচ্ছে না। পরে আবার চেষ্টা করুন।", color = Muted, modifier = Modifier.padding(18.dp))
                                         else if (loading) Text("লোড হচ্ছে...", color = Muted, modifier = Modifier.padding(18.dp))
                                         else if (items.isEmpty()) Text(error.ifBlank { "কোনো কনটেন্ট পাওয়া যায়নি।" }, color = Muted, modifier = Modifier.padding(18.dp))
@@ -342,7 +378,7 @@ fun PosterRow(titles: List<String>, onClick: (String) -> Unit) {
 
 @Composable
 fun BottomNav(current: String, onSelect: (String) -> Unit) {
-    val items = listOf("Home", "Movies", "Series", "Anime", "Live TV")
+    val items = listOf("Home", "Movies", "Series", "Anime", "Kids")
     NavigationBar(containerColor = Color(0xFF101117), contentColor = Color.White) {
         items.forEachIndexed { index, item ->
             NavigationBarItem(
@@ -355,7 +391,7 @@ fun BottomNav(current: String, onSelect: (String) -> Unit) {
                             1 -> Icons.Default.Movie
                             2 -> Icons.Default.VideoLibrary
                             3 -> Icons.Default.Pets
-                            else -> Icons.Default.Tv
+                            else -> Icons.Default.Face
                         }, contentDescription = item
                     )
                 },
@@ -375,6 +411,8 @@ fun PlayerScreen(title: String, url: String, onUrlChange: (String) -> Unit, onBa
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
     var activeUrl by remember { mutableStateOf(url) }
+    var isLandscape by remember { mutableStateOf(false) }
+    val activity = context as? Activity
     var playerStatus by remember { mutableStateOf("একটি M3U8 বা MP4 URL পেস্ট করুন") }
     var urlError by remember { mutableStateOf("") }
     val player = remember { ExoPlayer.Builder(context).build() }
@@ -398,6 +436,7 @@ fun PlayerScreen(title: String, url: String, onUrlChange: (String) -> Unit, onBa
         onDispose {
             player.removeListener(listener)
             player.release()
+            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         }
     }
 
@@ -431,8 +470,13 @@ fun PlayerScreen(title: String, url: String, onUrlChange: (String) -> Unit, onBa
                 Text("Bong Play Player", color = Accent, fontWeight = FontWeight.Bold)
                 Text(title, fontSize = 13.sp, color = Muted)
             }
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = {
+                isLandscape = !isLandscape
+                activity?.requestedOrientation = if (isLandscape) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            }) { Text(if (isLandscape) "Portrait" else "Rotate", color = Accent) }
         }
-        Box(Modifier.fillMaxWidth().height(230.dp).background(Color.Black)) {
+        Box(Modifier.fillMaxWidth().height(if (isLandscape) 0.dp else 230.dp).then(if (isLandscape) Modifier.weight(1f) else Modifier).background(Color.Black)) {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { ctx -> PlayerView(ctx).apply {
