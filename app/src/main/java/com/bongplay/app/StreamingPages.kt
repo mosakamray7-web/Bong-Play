@@ -5,6 +5,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -49,6 +50,25 @@ fun StreamingDetailPage(item: TmdbItem, kind: ContentKind, token: String, onBack
     var resolveMessage by remember(item.id) { mutableStateOf("") }
     var recommendations by remember(item.id) { mutableStateOf<List<TmdbItem>>(emptyList()) }
     val providers = remember(kind) { ProviderCatalog.forKind(kind) }
+    var activeWebView by remember(item.id) { mutableStateOf<WebView?>(null) }
+
+    fun handlePlayerBack() {
+        val web = activeWebView
+        if (web != null && web.canGoBack()) web.goBack() else onBack()
+    }
+    BackHandler(enabled = true) { handlePlayerBack() }
+
+    DisposableEffect(item.id) {
+        onDispose {
+            activeWebView?.let { web ->
+                web.stopLoading()
+                web.loadUrl("about:blank")
+                web.removeAllViews()
+                web.destroy()
+            }
+            activeWebView = null
+        }
+    }
 
     fun makeUrl(index: Int): String? {
         val p = providers.getOrNull(index) ?: return null
@@ -98,18 +118,18 @@ fun StreamingDetailPage(item: TmdbItem, kind: ContentKind, token: String, onBack
         if (!resolving && selectedServer >= 0) startServer(selectedServer)
     }
 
-    Column(Modifier.fillMaxSize().background(StreamBg)) {
+    Column(Modifier.fillMaxSize().background(StreamBg).verticalScroll(rememberScrollState())) {
         Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal=6.dp), verticalAlignment=Alignment.CenterVertically) {
-            IconButton(onClick=onBack) { Icon(Icons.Default.ArrowBack, null, tint=Color.White) }
+            IconButton(onClick={ handlePlayerBack() }) { Icon(Icons.Default.ArrowBack, null, tint=Color.White) }
             Text(item.title, color=Color.White, fontSize=16.sp, maxLines=1)
         }
 
-        // Compact player viewport: fixed to roughly one-third of the available screen.
+        // Keep the complete 16:9 video viewport visible; the rest of the page scrolls below it.
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val playerHeight = (maxHeight * 0.36f).coerceIn(150.dp, 280.dp)
+            val playerHeight = maxWidth * 9f / 16f
             Box(Modifier.fillMaxWidth().height(playerHeight).background(Color.Black)) {
                 if (selectedUrl != null) {
-                    ProviderWebPlayer(url=selectedUrl!!, modifier=Modifier.fillMaxSize())
+                    ProviderWebPlayer(url=selectedUrl!!, modifier=Modifier.fillMaxSize(), onWebViewCreated={ activeWebView = it })
                 } else {
                     Column(Modifier.align(Alignment.Center), horizontalAlignment=Alignment.CenterHorizontally) {
                         CircularProgressIndicator(color=StreamAccent, modifier=Modifier.size(28.dp))
@@ -179,12 +199,17 @@ private fun CompactNumberField(label: String, value: Int, onChange: (Int)->Unit)
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun ProviderWebPlayer(url: String, modifier: Modifier = Modifier) {
+private fun ProviderWebPlayer(url: String, modifier: Modifier = Modifier, onWebViewCreated: (WebView) -> Unit) {
     val context = LocalContext.current
     AndroidView(modifier=modifier.background(Color.Black),factory={
         WebView(context).apply {
+            onWebViewCreated(this)
             settings.javaScriptEnabled=true
             settings.domStorageEnabled=true
+            settings.useWideViewPort=true
+            settings.loadWithOverviewMode=true
+            settings.setSupportMultipleWindows(false)
+            settings.javaScriptCanOpenWindowsAutomatically=false
             settings.mediaPlaybackRequiresUserGesture=false
             settings.loadsImagesAutomatically=true
             settings.allowFileAccess=false
