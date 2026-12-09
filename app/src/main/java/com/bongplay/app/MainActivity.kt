@@ -1,6 +1,7 @@
 package com.bongplay.app
 
 import com.bongplay.app.downloads.DownloadsPage
+import com.bongplay.app.streaming.ContentKind
 
 import android.app.Activity
 import android.content.pm.ActivityInfo
@@ -74,6 +75,8 @@ fun BongPlayApp() {
     val context = LocalContext.current
     var page by remember { mutableStateOf("Home") }
     var selected by remember { mutableStateOf("Featured Demo") }
+    var selectedItem by remember { mutableStateOf<TmdbItem?>(null) }
+    var selectedKind by remember { mutableStateOf(ContentKind.MOVIE) }
     var playerUrl by remember { mutableStateOf("") }
     var showPlayer by remember { mutableStateOf(false) }
     val token = BUILT_IN_TMDB_TOKEN
@@ -142,6 +145,9 @@ fun BongPlayApp() {
                 SplashScreen()
             } else if (showPlayer) {
                 PlayerScreen(title = selected, url = playerUrl, onUrlChange = { playerUrl = it }, onBack = { showPlayer = false })
+            } else if (selectedItem != null) {
+                StreamingDetailPage(item = selectedItem!!, kind = selectedKind, token = token,
+                    onBack = { selectedItem = null })
             } else {
                 Column(Modifier.fillMaxSize()) {
                     LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 18.dp)) {
@@ -151,9 +157,9 @@ fun BongPlayApp() {
                                 "Home" -> {
                                     Hero(onWatch = { selected = "Featured Demo"; playerUrl = ""; showPlayer = true })
                                     SectionTitle("Featured Movies")
-                                    TmdbPosterRow(featuredMovies) { selected = it.title; playerUrl = ""; showPlayer = true }
+                                    TmdbPosterRow(featuredMovies) { selectedItem = it; selectedKind = ContentKind.MOVIE }
                                     SectionTitle("Featured Series")
-                                    TmdbPosterRow(featuredSeries) { selected = it.title; playerUrl = ""; showPlayer = true }
+                                    TmdbPosterRow(featuredSeries) { selectedItem = it; selectedKind = ContentKind.SERIES }
                                     SectionTitle("Categories")
                                     CategoryGrid(listOf(
                                         Tile("Movies", "🎬", "Films"), Tile("Series", "📺", "Shows"), Tile("Anime", "🌸", "Anime"),
@@ -193,7 +199,7 @@ fun BongPlayApp() {
                                         if (token.isBlank()) Text("TMDB সংযোগ পাওয়া যাচ্ছে না। পরে আবার চেষ্টা করুন।", color = Muted, modifier = Modifier.padding(18.dp))
                                         else if (loading) Text("লোড হচ্ছে...", color = Muted, modifier = Modifier.padding(18.dp))
                                         else if (items.isEmpty()) Text(error.ifBlank { "কোনো কনটেন্ট পাওয়া যায়নি।" }, color = Muted, modifier = Modifier.padding(18.dp))
-                                        else TmdbGrid(items, onClick = { selected = it.title; playerUrl = ""; showPlayer = true }, onLoadMore = loadMore, loadingMore = loadingMore)
+                                        else TmdbGrid(items, onClick = { selectedItem = it; selectedKind = when (page) { "Series" -> ContentKind.SERIES; "Anime" -> ContentKind.ANIME; else -> ContentKind.MOVIE } }, onLoadMore = loadMore, loadingMore = loadingMore)
                                     } else Text("এখানে চ্যানেল ও স্ট্রিম পরে যোগ করা হবে।", color = Muted, modifier = Modifier.padding(18.dp))
                                 }
                             }
