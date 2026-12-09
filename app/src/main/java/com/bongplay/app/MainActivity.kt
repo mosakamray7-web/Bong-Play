@@ -49,71 +49,124 @@ data class Tile(val title: String, val emoji: String, val detail: String)
 
 @Composable
 fun BongPlayApp() {
+    val context = LocalContext.current
     var page by remember { mutableStateOf("Home") }
     var selected by remember { mutableStateOf("Featured Demo") }
     var playerUrl by remember { mutableStateOf("") }
     var showPlayer by remember { mutableStateOf(false) }
-    val categories = listOf(
-        Tile("Movies", "🎬", "Films and premieres"),
-        Tile("Series", "📺", "Binge-worthy shows"),
-        Tile("Anime", "🌸", "Anime collection"),
-        Tile("Kids", "🧸", "Cartoons for kids"),
-        Tile("Live TV", "📡", "Live channels"),
-        Tile("Cricket", "🏏", "Cricket coverage"),
-        Tile("WWE", "🤼", "Wrestling"),
-        Tile("Sports", "⚽", "More sports"),
-        Tile("More", "•••", "Explore more")
-    )
-    MaterialTheme(colorScheme = darkColorScheme(
-        background = Bg, surface = Panel, primary = Accent,
-        onBackground = Color.White, onSurface = Color.White
-    )) {
+    var token by remember { mutableStateOf(context.getSharedPreferences("bongplay", 0).getString("tmdb_token", "") ?: "") }
+    var tokenDraft by remember { mutableStateOf(token) }
+    var searchText by remember { mutableStateOf("") }
+    var items by remember { mutableStateOf<List<TmdbItem>>(emptyList()) }
+    var loading by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+
+    LaunchedEffect(page, token, searchText) {
+        if (page in listOf("Movies", "Series", "Anime", "Search") && token.isNotBlank()) {
+            loading = true; error = ""
+            try {
+                items = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    when (page) {
+                        "Movies" -> TmdbApi.load(token, "movie", searchText)
+                        "Series" -> TmdbApi.load(token, "tv", searchText)
+                        "Anime" -> TmdbApi.loadAnime(token, searchText)
+                        else -> TmdbApi.search(token, searchText)
+                    }
+                }
+            } catch (ex: Exception) { error = ex.message ?: "TMDB error"; items = emptyList() }
+            loading = false
+        } else if (page == "Home" && token.isNotBlank()) {
+            loading = true
+            try { items = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { TmdbApi.load(token, "movie", "") } }
+            catch (ex: Exception) { error = ex.message ?: "TMDB error" }
+            loading = false
+        } else { items = emptyList() }
+    }
+
+    MaterialTheme(colorScheme = darkColorScheme(background = Bg, surface = Panel, primary = Accent, onBackground = Color.White, onSurface = Color.White)) {
         Surface(Modifier.fillMaxSize(), color = Bg) {
             if (showPlayer) {
-                PlayerScreen(
-                    title = selected,
-                    url = playerUrl,
-                    onUrlChange = { playerUrl = it },
-                    onBack = { showPlayer = false }
-                )
+                PlayerScreen(title = selected, url = playerUrl, onUrlChange = { playerUrl = it }, onBack = { showPlayer = false })
             } else {
                 Column(Modifier.fillMaxSize()) {
-                    LazyColumn(
-                        modifier = Modifier.weight(1f),
-                        contentPadding = PaddingValues(bottom = 18.dp)
-                    ) {
+                    LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 18.dp)) {
                         item {
                             Header(onSearch = { page = "Search" })
-                            if (page == "Home") {
-                                Hero(onWatch = {
-                                    selected = "Featured Demo"
-                                    playerUrl = ""
-                                    showPlayer = true
-                                })
-                                SectionTitle("Continue Watching")
-                                ContinueCard(onClick = {
-                                    selected = "Continue Watching Demo"; showPlayer = true
-                                })
-                                SectionTitle("Categories")
-                                CategoryGrid(categories) { tile -> page = tile.title }
-                                SectionTitle("Trending Now")
-                                PosterRow(listOf("Joker", "Avatar", "Stranger Things", "New Releases")) {
-                                    selected = it; playerUrl = ""; showPlayer = true
+                            when (page) {
+                                "Home" -> {
+                                    Hero(onWatch = { selected = "Featured Demo"; playerUrl = ""; showPlayer = true })
+                                    SectionTitle("Categories")
+                                    CategoryGrid(listOf(
+                                        Tile("Movies", "🎬", "Films"), Tile("Series", "📺", "Shows"), Tile("Anime", "🌸", "Anime"),
+                                        Tile("Kids", "🧸", "Cartoons"), Tile("Live TV", "📡", "Channels"), Tile("Cricket", "🏏", "Cricket"),
+                                        Tile("WWE", "🤼", "Wrestling"), Tile("Sports", "⚽", "Sports"), Tile("Profile", "👤", "Settings")
+                                    )) { page = it.title }
+                                    SectionTitle("Trending Movies")
+                                    if (loading) Text("TMDB থেকে লোড হচ্ছে...", color = Muted, modifier = Modifier.padding(16.dp))
+                                    TmdbPosterRow(items) { selected = it.title; playerUrl = ""; showPlayer = true }
+                                    if (error.isNotBlank()) Text(error, color = Color(0xFFFF7777), modifier = Modifier.padding(16.dp))
                                 }
-                            } else {
-                                SectionTitle(page)
-                                Text(
-                                    text = if (page == "Search") "Search catalogue will be connected here." else "Demo collection • Streams can be added later.",
-                                    color = Muted, modifier = Modifier.padding(18.dp)
-                                )
-                                PosterRow(listOf("Featured Demo", "New Releases", "Popular Picks")) {
-                                    selected = it; playerUrl = ""; showPlayer = true
+                                "Profile" -> {
+                                    SectionTitle("TMDB Settings")
+                                    OutlinedTextField(value = tokenDraft, onValueChange = { tokenDraft = it },
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                                        label = { Text("TMDB Bearer Token") }, minLines = 3, maxLines = 5)
+                                    Button(onClick = {
+                                        token = tokenDraft.trim()
+                                        context.getSharedPreferences("bongplay", 0).edit().putString("tmdb_token", token).apply()
+                                        page = "Home"
+                                    }, modifier = Modifier.padding(16.dp), colors = ButtonDefaults.buttonColors(containerColor = Accent)) { Text("Save Token") }
+                                    Text("টোকেন শুধু এই ডিভাইসে সেভ হবে; GitHub কোডে থাকবে না।", color = Muted, modifier = Modifier.padding(horizontal = 18.dp))
+                                }
+                                else -> {
+                                    SectionTitle(page)
+                                    if (page in listOf("Movies", "Series", "Anime", "Search")) {
+                                        if (page == "Search") OutlinedTextField(value = searchText, onValueChange = { searchText = it },
+                                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), label = { Text("Search catalogue") }, singleLine = true)
+                                        if (token.isBlank()) Text("প্রথমে Profile থেকে TMDB Bearer Token সেভ করুন।", color = Muted, modifier = Modifier.padding(18.dp))
+                                        else if (loading) Text("লোড হচ্ছে...", color = Muted, modifier = Modifier.padding(18.dp))
+                                        else if (items.isEmpty()) Text(error.ifBlank { "কোনো কনটেন্ট পাওয়া যায়নি।" }, color = Muted, modifier = Modifier.padding(18.dp))
+                                        else TmdbGrid(items) { selected = it.title; playerUrl = ""; showPlayer = true }
+                                    } else Text("এখানে চ্যানেল ও স্ট্রিম পরে যোগ করা হবে।", color = Muted, modifier = Modifier.padding(18.dp))
                                 }
                             }
                         }
                     }
                     BottomNav(page) { page = it }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+fun TmdbPosterRow(items: List<TmdbItem>, onClick: (TmdbItem) -> Unit) {
+    Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+        items.take(15).forEach { item ->
+            Column(Modifier.padding(end = 10.dp).width(124.dp).clickable { onClick(item) }) {
+                coil.compose.AsyncImage(model = item.posterUrl, contentDescription = item.title,
+                    modifier = Modifier.fillMaxWidth().height(165.dp).clip(RoundedCornerShape(10.dp)))
+                Text(item.title, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 2, modifier = Modifier.padding(top = 6.dp))
+                Text(item.year + "  ★ " + item.rating, color = Muted, fontSize = 10.sp)
+            }
+        }
+    }
+}
+
+@Composable
+fun TmdbGrid(items: List<TmdbItem>, onClick: (TmdbItem) -> Unit) {
+    Column(Modifier.padding(horizontal = 12.dp)) {
+        items.chunked(3).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                row.forEach { item ->
+                    Column(Modifier.weight(1f).padding(bottom = 14.dp).clickable { onClick(item) }) {
+                        coil.compose.AsyncImage(model = item.posterUrl, contentDescription = item.title,
+                            modifier = Modifier.fillMaxWidth().height(165.dp).clip(RoundedCornerShape(9.dp)))
+                        Text(item.title, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                        Text(item.year + "  ★ " + item.rating, color = Muted, fontSize = 10.sp)
+                    }
+                }
+                repeat(3-row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
