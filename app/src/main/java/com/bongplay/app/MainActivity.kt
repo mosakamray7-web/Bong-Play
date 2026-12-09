@@ -3,6 +3,7 @@ package com.bongplay.app
 import android.app.Activity
 import android.content.pm.ActivityInfo
 import android.net.Uri
+import android.view.View
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -414,6 +415,20 @@ fun PlayerScreen(title: String, url: String, onUrlChange: (String) -> Unit, onBa
     var playerStatus by remember { mutableStateOf("") }
     val player = remember { ExoPlayer.Builder(context).build() }
 
+    LaunchedEffect(isLandscape) {
+        activity?.requestedOrientation = if (isLandscape) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        activity?.window?.decorView?.systemUiVisibility = if (isLandscape) {
+            (View.SYSTEM_UI_FLAG_FULLSCREEN
+                or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION)
+        } else {
+            View.SYSTEM_UI_FLAG_VISIBLE
+        }
+    }
+
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
@@ -432,6 +447,7 @@ fun PlayerScreen(title: String, url: String, onUrlChange: (String) -> Unit, onBa
         onDispose {
             player.removeListener(listener)
             player.release()
+            activity?.window?.decorView?.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
             activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         }
     }
@@ -456,25 +472,8 @@ fun PlayerScreen(title: String, url: String, onUrlChange: (String) -> Unit, onBa
         }
     }
 
-    Column(Modifier.fillMaxSize().background(Bg)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = {
-                activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-                onBack()
-            }) { Icon(Icons.Default.ArrowBack, null) }
-            Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-            Spacer(Modifier.weight(1f))
-            TextButton(onClick = {
-                isLandscape = !isLandscape
-                activity?.requestedOrientation = if (isLandscape) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-            }) { Text(if (isLandscape) "Portrait" else "Rotate", color = Accent) }
-        }
-        Box(
-            Modifier.fillMaxWidth()
-                .then(if (isLandscape) Modifier.weight(1f) else Modifier.height(240.dp))
-                .background(Color.Black),
-            contentAlignment = Alignment.Center
-        ) {
+    if (isLandscape) {
+        Box(Modifier.fillMaxSize().background(Color.Black)) {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { ctx -> PlayerView(ctx).apply {
@@ -483,11 +482,55 @@ fun PlayerScreen(title: String, url: String, onUrlChange: (String) -> Unit, onBa
                     controllerAutoShow = true
                 } }
             )
+            Row(
+                Modifier.align(Alignment.TopEnd).padding(12.dp)
+                    .background(Color(0x99000000), RoundedCornerShape(24.dp))
+                    .padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(onClick = {
+                    isLandscape = false
+                }) { Text("Portrait", color = Color.White) }
+            }
+            IconButton(
+                onClick = { isLandscape = false; onBack() },
+                modifier = Modifier.align(Alignment.TopStart).padding(8.dp)
+                    .background(Color(0x99000000), RoundedCornerShape(50))
+            ) { Icon(Icons.Default.ArrowBack, null, tint = Color.White) }
             if (playerStatus.isNotBlank()) {
                 Text(playerStatus, color = Color.White, fontSize = 13.sp,
                     modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp))
             }
         }
-        if (!isLandscape) Spacer(Modifier.weight(1f))
+    } else {
+        Column(Modifier.fillMaxSize().background(Bg)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, null) }
+                Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            }
+            Box(
+                Modifier.fillMaxWidth().height(240.dp).background(Color.Black),
+                contentAlignment = Alignment.Center
+            ) {
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { ctx -> PlayerView(ctx).apply {
+                        this.player = player
+                        useController = true
+                        controllerAutoShow = true
+                    } }
+                )
+                TextButton(
+                    onClick = { isLandscape = true },
+                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)
+                        .background(Color(0x99000000), RoundedCornerShape(24.dp))
+                ) { Text("Rotate", color = Color.White) }
+                if (playerStatus.isNotBlank()) {
+                    Text(playerStatus, color = Color.White, fontSize = 13.sp,
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp))
+                }
+            }
+            Spacer(Modifier.weight(1f))
+        }
     }
 }
