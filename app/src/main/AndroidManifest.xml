@@ -3,6 +3,7 @@
     <application
         android:allowBackup="true"
         android:label="Bong Play"
+        android:icon="@drawable/ic_bong_play"
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:usesCleartextTraffic="true">
         <activity
