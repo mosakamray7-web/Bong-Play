@@ -7,6 +7,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
@@ -60,32 +61,66 @@ fun BongPlayApp() {
     var items by remember { mutableStateOf<List<TmdbItem>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
+    var pageNumber by remember { mutableIntStateOf(1) }
+    var loadingMore by remember { mutableStateOf(false) }
+    var featuredMovies by remember { mutableStateOf<List<TmdbItem>>(emptyList()) }
+    var featuredSeries by remember { mutableStateOf<List<TmdbItem>>(emptyList()) }
+    var showSplash by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(1500); showSplash = false }
 
     LaunchedEffect(page, token, searchText) {
+        pageNumber = 1
+        loadingMore = false
         if (page in listOf("Movies", "Series", "Anime", "Search") && token.isNotBlank()) {
             loading = true; error = ""
             try {
                 items = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     when (page) {
-                        "Movies" -> TmdbApi.load(token, "movie", searchText)
-                        "Series" -> TmdbApi.load(token, "tv", searchText)
-                        "Anime" -> TmdbApi.loadAnime(token, searchText)
+                        "Movies" -> TmdbApi.load(token, "movie", searchText, 1)
+                        "Series" -> TmdbApi.load(token, "tv", searchText, 1)
+                        "Anime" -> TmdbApi.loadAnime(token, searchText, 1)
                         else -> TmdbApi.search(token, searchText)
                     }
                 }
             } catch (ex: Exception) { error = ex.message ?: "TMDB error"; items = emptyList() }
             loading = false
-        } else if (page == "Home" && token.isNotBlank()) {
-            loading = true
-            try { items = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { TmdbApi.load(token, "movie", "") } }
-            catch (ex: Exception) { error = ex.message ?: "TMDB error" }
-            loading = false
         } else { items = emptyList() }
+    }
+    LaunchedEffect(token) {
+        try {
+            val pair = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                TmdbApi.load(token, "movie", "") to TmdbApi.load(token, "tv", "")
+            }
+            featuredMovies = pair.first
+            featuredSeries = pair.second
+        } catch (_: Exception) { }
+    }
+    val loadMore: () -> Unit = {
+        if (!loading && !loadingMore && page in listOf("Movies", "Series", "Anime") && items.isNotEmpty()) loadingMore = true
+    }
+    LaunchedEffect(loadingMore, page, searchText) {
+        if (loadingMore) {
+            val next = pageNumber + 1
+            try {
+                val more = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    when (page) {
+                        "Movies" -> TmdbApi.load(token, "movie", searchText, next)
+                        "Series" -> TmdbApi.load(token, "tv", searchText, next)
+                        "Anime" -> TmdbApi.loadAnime(token, searchText, next)
+                        else -> emptyList()
+                    }
+                }
+                if (more.isNotEmpty()) { items = items + more; pageNumber = next }
+            } catch (ex: Exception) { error = ex.message ?: "আরও লোড করা যায়নি" }
+            loadingMore = false
+        }
     }
 
     MaterialTheme(colorScheme = darkColorScheme(background = Bg, surface = Panel, primary = Accent, onBackground = Color.White, onSurface = Color.White)) {
         Surface(Modifier.fillMaxSize(), color = Bg) {
-            if (showPlayer) {
+            if (showSplash) {
+                SplashScreen()
+            } else if (showPlayer) {
                 PlayerScreen(title = selected, url = playerUrl, onUrlChange = { playerUrl = it }, onBack = { showPlayer = false })
             } else {
                 Column(Modifier.fillMaxSize()) {
@@ -95,23 +130,20 @@ fun BongPlayApp() {
                             when (page) {
                                 "Home" -> {
                                     Hero(onWatch = { selected = "Featured Demo"; playerUrl = ""; showPlayer = true })
+                                    SectionTitle("Featured Movies")
+                                    TmdbPosterRow(featuredMovies) { selected = it.title; playerUrl = ""; showPlayer = true }
+                                    SectionTitle("Featured Series")
+                                    TmdbPosterRow(featuredSeries) { selected = it.title; playerUrl = ""; showPlayer = true }
                                     SectionTitle("Categories")
                                     CategoryGrid(listOf(
                                         Tile("Movies", "🎬", "Films"), Tile("Series", "📺", "Shows"), Tile("Anime", "🌸", "Anime"),
                                         Tile("Kids", "🧸", "Cartoons"), Tile("Live TV", "📡", "Channels"), Tile("Cricket", "🏏", "Cricket"),
-                                        Tile("WWE", "🤼", "Wrestling"), Tile("Sports", "⚽", "Sports"), Tile("Profile", "👤", "Settings")
+                                        Tile("WWE", "🤼", "Wrestling"), Tile("Sports", "⚽", "Sports")
                                     )) { page = it.title }
                                     SectionTitle("Trending Movies")
                                     if (loading) Text("TMDB থেকে লোড হচ্ছে...", color = Muted, modifier = Modifier.padding(16.dp))
                                     TmdbPosterRow(items) { selected = it.title; playerUrl = ""; showPlayer = true }
                                     if (error.isNotBlank()) Text(error, color = Color(0xFFFF7777), modifier = Modifier.padding(16.dp))
-                                }
-                                "Profile" -> {
-                                    SectionTitle("Bong Play")
-                                    Text("TMDB Connected ✓", color = Color(0xFF55D98A), fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp))
-                                    Text("Movies, Series ও Anime-এর তথ্য স্বয়ংক্রিয়ভাবে লোড হবে। কোনো Token সেট করার প্রয়োজন নেই।",
-                                        color = Muted, modifier = Modifier.padding(horizontal = 18.dp))
                                 }
                                 else -> {
                                     SectionTitle(page)
@@ -121,7 +153,7 @@ fun BongPlayApp() {
                                         if (token.isBlank()) Text("প্রথমে Profile থেকে TMDB Bearer Token সেভ করুন।", color = Muted, modifier = Modifier.padding(18.dp))
                                         else if (loading) Text("লোড হচ্ছে...", color = Muted, modifier = Modifier.padding(18.dp))
                                         else if (items.isEmpty()) Text(error.ifBlank { "কোনো কনটেন্ট পাওয়া যায়নি।" }, color = Muted, modifier = Modifier.padding(18.dp))
-                                        else TmdbGrid(items) { selected = it.title; playerUrl = ""; showPlayer = true }
+                                        else TmdbGrid(items, onClick = { selected = it.title; playerUrl = ""; showPlayer = true }, onLoadMore = loadMore, loadingMore = loadingMore)
                                     } else Text("এখানে চ্যানেল ও স্ট্রিম পরে যোগ করা হবে।", color = Muted, modifier = Modifier.padding(18.dp))
                                 }
                             }
@@ -149,8 +181,12 @@ fun TmdbPosterRow(items: List<TmdbItem>, onClick: (TmdbItem) -> Unit) {
 }
 
 @Composable
-fun TmdbGrid(items: List<TmdbItem>, onClick: (TmdbItem) -> Unit) {
-    Column(Modifier.padding(horizontal = 12.dp)) {
+fun TmdbGrid(items: List<TmdbItem>, onClick: (TmdbItem) -> Unit, onLoadMore: () -> Unit, loadingMore: Boolean) {
+    val scroll = rememberScrollState()
+    LaunchedEffect(scroll.value, scroll.maxValue, items.size) {
+        if (scroll.maxValue > 0 && scroll.value >= scroll.maxValue - 260) onLoadMore()
+    }
+    Column(Modifier.fillMaxWidth().heightIn(max = 680.dp).verticalScroll(scroll).padding(horizontal = 12.dp)) {
         items.chunked(3).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 row.forEach { item ->
@@ -163,6 +199,30 @@ fun TmdbGrid(items: List<TmdbItem>, onClick: (TmdbItem) -> Unit) {
                 }
                 repeat(3-row.size) { Spacer(Modifier.weight(1f)) }
             }
+        }
+        if (loadingMore) {
+            Row(Modifier.fillMaxWidth().padding(18.dp), horizontalArrangement = Arrangement.Center) {
+                CircularProgressIndicator(color = Accent, modifier = Modifier.size(22.dp))
+                Text("  আরও কনটেন্ট লোড হচ্ছে...", color = Muted)
+            }
+        }
+    }
+}
+
+@Composable
+fun SplashScreen() {
+    Box(Modifier.fillMaxSize().background(Color.White), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.size(104.dp).clip(RoundedCornerShape(28.dp)).background(Color(0xFF111318)),
+                contentAlignment = Alignment.Center) {
+                Text("B.P", color = Color.White, fontSize = 37.sp, fontWeight = FontWeight.Black)
+            }
+            Spacer(Modifier.height(18.dp))
+            Text("Bong Play", color = Color(0xFF151515), fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+            Spacer(Modifier.height(24.dp))
+            CircularProgressIndicator(color = Color(0xFFE91E45), strokeWidth = 3.dp, modifier = Modifier.size(28.dp))
+            Spacer(Modifier.height(10.dp))
+            Text("Your entertainment starts here", color = Color.Gray, fontSize = 12.sp)
         }
     }
 }
@@ -283,7 +343,7 @@ fun PosterRow(titles: List<String>, onClick: (String) -> Unit) {
 
 @Composable
 fun BottomNav(current: String, onSelect: (String) -> Unit) {
-    val items = listOf("Home", "Movies", "Series", "Live TV", "Profile")
+    val items = listOf("Home", "Movies", "Series", "Anime", "Live TV")
     NavigationBar(containerColor = Color(0xFF101117), contentColor = Color.White) {
         items.forEachIndexed { index, item ->
             NavigationBarItem(
@@ -295,8 +355,8 @@ fun BottomNav(current: String, onSelect: (String) -> Unit) {
                             0 -> Icons.Default.Home
                             1 -> Icons.Default.Movie
                             2 -> Icons.Default.VideoLibrary
-                            3 -> Icons.Default.Tv
-                            else -> Icons.Default.Person
+                            3 -> Icons.Default.Pets
+                            else -> Icons.Default.Tv
                         }, contentDescription = item
                     )
                 },
