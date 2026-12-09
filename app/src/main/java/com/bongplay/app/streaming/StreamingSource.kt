@@ -3,8 +3,11 @@ package com.bongplay.app.streaming
 enum class ContentKind { MOVIE, SERIES, ANIME }
 
 data class PlaybackRequest(
-    val tmdbId: Int,
     val kind: ContentKind,
+    val tmdbId: Int? = null,
+    val imdbId: String? = null,
+    val kinopoiskId: String? = null,
+    val anilistId: Int? = null,
     val season: Int? = null,
     val episode: Int? = null,
     val animeEpisode: Int? = null,
