@@ -24,19 +24,19 @@ data class ProviderConfig(
 /** Routes transcribed from the user's supplied provider list; not verified playable streams. */
 object ProviderCatalog {
     val movies: List<ProviderConfig> = listOf(
-        ProviderConfig("vidsrc", "VidSrc", "vsembed.su", setOf(ContentKind.MOVIE, ContentKind.SERIES), ProviderIdType.TMDB, movieRoute="/embed/movie/{id}", seriesRoute="/embed/tv/{id}/{season}/{episode}"),
-        ProviderConfig("vidfast", "Vidfast", "vidfast.vc", setOf(ContentKind.MOVIE, ContentKind.SERIES), ProviderIdType.TMDB, movieRoute="/movie/{id}", seriesRoute="/tv/{id}/{season}/{episode}"),
-        ProviderConfig("vidlove", "Vidlove", "player.vidlove.cc", setOf(ContentKind.MOVIE, ContentKind.SERIES), ProviderIdType.TMDB, movieRoute="/embed/movie/{id}", seriesRoute="/embed/tv/{id}/{season}/{episode}"),
-        ProviderConfig("aether", "Aether", "aether.ist", setOf(ContentKind.MOVIE, ContentKind.SERIES), ProviderIdType.TMDB, movieRoute="/media/tmdb-movie-{id}", seriesRoute="/media/tmdb-tv-{id}/{season}/{episode}"),
+        ProviderConfig("vidsrc", "VidSrc", "vsembed.su", setOf(ContentKind.MOVIE, ContentKind.SERIES), ProviderIdType.TMDB, movieRoute="/embed/movie/{id}", seriesRoute="/embed/tv/{id}/{season}/{episode}", enabled=true),
+        ProviderConfig("vidfast", "Vidfast", "vidfast.vc", setOf(ContentKind.MOVIE, ContentKind.SERIES), ProviderIdType.TMDB, movieRoute="/movie/{id}", seriesRoute="/tv/{id}/{season}/{episode}", enabled=true),
+        ProviderConfig("vidlove", "Vidlove", "player.vidlove.cc", setOf(ContentKind.MOVIE, ContentKind.SERIES), ProviderIdType.TMDB, movieRoute="/embed/movie/{id}", seriesRoute="/embed/tv/{id}/{season}/{episode}", enabled=true),
+        ProviderConfig("aether", "Aether", "aether.ist", setOf(ContentKind.MOVIE, ContentKind.SERIES), ProviderIdType.TMDB, movieRoute="/media/tmdb-movie-{id}", seriesRoute="/media/tmdb-tv-{id}/{season}/{episode}", enabled=true),
         ProviderConfig("vidrift", "Vidrift", "embed.vidrift.net", setOf(ContentKind.MOVIE, ContentKind.SERIES, ContentKind.ANIME), ProviderIdType.TMDB, movieRoute="/embed/movie/{id}", seriesRoute="/embed/tv/{id}/{season}/{episode}"),
         ProviderConfig("vidnest", "Vidnest", "vidnest.fun", setOf(ContentKind.MOVIE, ContentKind.SERIES, ContentKind.ANIME), ProviderIdType.TMDB, movieRoute="/movie/{id}", seriesRoute="/tv/{id}/{season}/{episode}"),
-        ProviderConfig("devideosrc", "DeVideoSrc", "devideosrc.co", setOf(ContentKind.MOVIE, ContentKind.SERIES), ProviderIdType.IMDB, movieRoute="/custom/movie/{id}", seriesRoute="/custom/serial/{id}/{season}/{episode}"),
-        ProviderConfig("frembed", "Frembed", "frembed.uno", setOf(ContentKind.MOVIE, ContentKind.SERIES, ContentKind.ANIME), ProviderIdType.TMDB, movieRoute="/embed/movie/{id}", seriesRoute="/embed/serie/{id}?sa={season}&epi={episode}"),
-        ProviderConfig("kinohub", "KinoHub", "on.kinohub.vip", setOf(ContentKind.MOVIE), ProviderIdType.KINOPOISK, movieRoute="/movie/{id}", movieOnly=true)
+        ProviderConfig("devideosrc", "DeVideoSrc", "devideosrc.co", setOf(ContentKind.MOVIE, ContentKind.SERIES), ProviderIdType.IMDB, movieRoute="/custom/movie/{id}", seriesRoute="/custom/serial/{id}/{season}/{episode}", enabled=true),
+        ProviderConfig("frembed", "Frembed", "frembed.uno", setOf(ContentKind.MOVIE, ContentKind.SERIES, ContentKind.ANIME), ProviderIdType.TMDB, movieRoute="/embed/movie/{id}", seriesRoute="/embed/serie/{id}?sa={season}&epi={episode}", enabled=true),
+        ProviderConfig("kinohub", "KinoHub", "on.kinohub.vip", setOf(ContentKind.MOVIE), ProviderIdType.KINOPOISK, movieRoute="/movie/{id}", movieOnly=true, enabled=false)
     )
 
     val anime: List<ProviderConfig> = listOf(
-        ProviderConfig("vidnest-anime", "Vidnest Anime", "vidnest.fun", setOf(ContentKind.ANIME), ProviderIdType.ANILIST, animeRoute="/anime/{id}/{episode}/{lang}", supportsSubDub=true),
+        ProviderConfig("vidnest-anime", "Vidnest Anime", "vidnest.fun", setOf(ContentKind.ANIME), ProviderIdType.ANILIST, animeRoute="/anime/{id}/{episode}/{lang}", supportsSubDub=true, enabled=true),
         ProviderConfig("vidrift-anime", "Vidrift Anime", "vidrift.net", setOf(ContentKind.ANIME), ProviderIdType.TMDB, availability=ProviderAvailability.UNAVAILABLE_NO_DOCUMENTED_ROUTE),
         ProviderConfig("frembed-anime", "Frembed Anime", "frembed.uno", setOf(ContentKind.ANIME), ProviderIdType.TMDB, availability=ProviderAvailability.CONFIGURED_NOT_TESTED),
         ProviderConfig("hianime", "HiAnime", "hianime.at", setOf(ContentKind.ANIME), ProviderIdType.ANILIST, availability=ProviderAvailability.UNAVAILABLE_NO_DOCUMENTED_ROUTE)
